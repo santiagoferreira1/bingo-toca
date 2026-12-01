@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Bingo da Toca do Roshan: acompanhe suas cartelas ao vivo.">
+<title>Bingo da Toca do Roshan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;600&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+img{max-width:100%}
+[hidden]{display:none!important}
+
+/* Layout: noite de jogos da Toca — fundo Areia no tema claro, grafite no escuro; faixa grafite com a bola cantada, cartelas creme com marcação laranja, painel do locutor 1–75 */
+:root{
+  --bg:#EFE7DA; --surface:#FFFAF3; --sunk:#E5D9C7; --ink:#1E1C1A; --muted:#6E5D4C; --rule:#D8C7B0;
+  --band:#1E1C1A; --band-ink:#F4EDE4; --dauber:#F28C1B; --dauber-ink:#1E1C1A; --rock:#9A3208; --rock-ink:#FFF4E6;
+  --lamp:#F28C1B; --lamp-ink:#1E1C1A; --ok:#2f7a4f; --warn:#D2610F;
+  --display:"Anton","Impact","Arial Narrow",sans-serif;
+  --label:"Oswald","Arial Narrow",sans-serif;
+  --body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#1E1C1A; --surface:#2A2623; --sunk:#151311; --ink:#F4EDE4; --muted:#B7A895; --rule:#3E3833;
+  --band:#0F0E0D; --band-ink:#F4EDE4; --dauber:#F28C1B; --dauber-ink:#1E1C1A; --rock:#D2610F; --rock-ink:#1E1C1A;
+  --lamp:#F28C1B; --lamp-ink:#1E1C1A; --ok:#5cc58a; --warn:#F28C1B; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#1E1C1A; --surface:#2A2623; --sunk:#151311; --ink:#F4EDE4; --muted:#B7A895; --rule:#3E3833;
+  --band:#0F0E0D; --band-ink:#F4EDE4; --dauber:#F28C1B; --dauber-ink:#1E1C1A; --rock:#D2610F; --rock-ink:#1E1C1A;
+  --lamp:#F28C1B; --lamp-ink:#1E1C1A; --ok:#5cc58a; --warn:#F28C1B; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+#root{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+h1,h2,h3{margin:0;text-wrap:balance}
+h2{font-family:var(--label);font-size:1.05rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--dauber);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:18px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:72px;height:47px;flex:none}
+.toca-logo .seam{stroke:var(--seam,#EFE7DA)}
+.brand{--seam:var(--bg)}
+.brand .name{display:flex;flex-direction:column;line-height:1}
+.brand .tocado{font-family:var(--label);font-weight:600;font-size:.7rem;letter-spacing:.32em;color:var(--muted)}
+.brand h1{font-family:var(--display);font-weight:400;font-size:1.7rem;letter-spacing:.04em;line-height:1.05}
+.brand .tag{align-self:flex-start;font-family:var(--label);font-weight:600;font-size:.7rem;letter-spacing:.24em;background:var(--dauber);color:var(--dauber-ink);padding:2px 9px;border-radius:999px;margin-top:3px}
+.tabs{display:flex;gap:4px;background:var(--sunk);padding:4px;border-radius:999px}
+.tabs button{border:0;background:transparent;padding:7px 16px;border-radius:999px;font-family:var(--label);letter-spacing:.08em;font-weight:600;color:var(--muted)}
+.tabs button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.events{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--rule);background:var(--surface);padding:6px 12px;border-radius:999px;font-weight:500;font-size:.9rem}
+.chip[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--surface)}
+.notice{background:var(--surface);border-left:4px solid var(--warn);padding:10px 14px;border-radius:6px}
+.busy{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);padding:9px 16px;border-radius:999px;font-weight:600;z-index:20}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+.label{font-family:var(--label);font-size:.74rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* faixa do sorteio */
+.stage{background:var(--band);color:var(--band-ink);border-radius:18px;padding:22px;display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center}
+.stage .label{color:rgba(244,237,228,.7)}
+.ball{width:132px;height:132px;border-radius:50%;background:var(--lamp);display:grid;place-items:center;box-shadow:inset -10px -12px 0 rgba(154,50,8,.45),0 0 32px rgba(242,140,27,.35)}
+.ball-in{width:92px;height:92px;border-radius:50%;background:#FFF4E6;color:#1E1C1A;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.ball-in b{font-family:var(--label);font-weight:600;font-size:.9rem;letter-spacing:.1em;color:#9A3208}
+.ball-in strong{font-family:var(--display);font-weight:400;font-size:2.8rem;font-variant-numeric:tabular-nums}
+.ball.idle .ball-in strong{font-size:1.1rem}
+.pop{animation:pop .55s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{transform:scale(.55) rotate(-25deg)}to{transform:none}}
+.stage-info{display:flex;flex-direction:column;gap:8px;min-width:0}
+.stage-info h2{font-family:var(--display);font-weight:400;font-size:2rem;letter-spacing:.02em}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{font-family:var(--label);letter-spacing:.06em;font-size:.8rem;font-weight:600;padding:3px 10px;border-radius:999px;border:1.5px solid rgba(244,237,228,.35)}
+.pill.live{background:var(--dauber);color:var(--dauber-ink);border-color:var(--dauber)}
+.recent{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mini-ball{min-width:40px;height:30px;padding:0 8px;border-radius:999px;background:rgba(244,237,228,.12);display:grid;place-items:center;font-weight:600;font-size:.85rem;font-variant-numeric:tabular-nums}
+.winner{background:var(--dauber);color:var(--dauber-ink);border-radius:14px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline}
+.winner strong{font-family:var(--display);font-weight:400;font-size:2rem;letter-spacing:.03em}
+
+section.block{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+input[type=text],input[type=number],input[type=date],select,textarea{background:var(--surface);border:1.5px solid var(--rule);border-radius:10px;padding:9px 12px;min-width:0}
+textarea{resize:vertical;min-height:84px}
+.btn{border:0;border-radius:10px;padding:10px 16px;font-family:var(--label);letter-spacing:.06em;font-weight:600;background:var(--ink);color:var(--surface)}
+.btn.alt{background:var(--surface);color:var(--ink);border:1.5px solid var(--rule)}
+.btn.hot{background:var(--dauber);color:var(--dauber-ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* cartelas */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.cards.small-cards{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.card{background:var(--surface);border-radius:14px;overflow:hidden;box-shadow:0 1px 0 var(--rule),0 6px 18px rgba(30,28,26,.10);display:flex;flex-direction:column}
+.card.won{box-shadow:0 0 0 3px var(--dauber),0 6px 18px rgba(30,28,26,.10)}
+.card.off{opacity:.5}
+.card-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 12px 8px}
+.card-head .who{min-width:0}
+.card-head .num{font-family:var(--display);font-weight:400;font-size:1.15rem;letter-spacing:.03em;font-variant-numeric:tabular-nums}
+.card-head .owner{font-size:.88rem;color:var(--muted);overflow-wrap:anywhere}
+.status{font-family:var(--label);letter-spacing:.05em;font-size:.76rem;font-weight:600;white-space:nowrap;padding:2px 8px;border-radius:999px;background:var(--sunk)}
+.status.close{background:var(--rock);color:var(--rock-ink)}
+.status.won{background:var(--dauber);color:var(--dauber-ink)}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:0 10px 10px}
+.grid .h{font-family:var(--display);font-weight:400;letter-spacing:.05em;text-align:center;background:var(--band);color:var(--band-ink);border-radius:6px;padding:3px 0;font-size:.9rem}
+.cell{aspect-ratio:1;max-width:100%;display:grid;place-items:center;border:1px solid var(--rule);border-radius:6px;font-weight:600;font-size:1.05rem;font-variant-numeric:tabular-nums;position:relative}
+.small-cards .cell{font-size:.82rem}
+.cell.hit{background:radial-gradient(circle,var(--dauber) 0 56%,transparent 58%);color:var(--dauber-ink);border-color:transparent}
+.cell.free{background:var(--sunk);border-color:transparent;padding:12%}
+.cell.free svg{width:100%;height:100%;display:block}
+.cell.fresh{animation:daub .6s ease-out both}
+@keyframes daub{0%{background-size:0 0;transform:scale(1.25)}100%{transform:none}}
+.card-foot{display:flex;justify-content:flex-end;padding:0 10px 10px}
+.link{border:0;background:none;color:var(--muted);font-weight:600;font-size:.82rem;text-decoration:underline;padding:2px}
+
+/* painel do locutor */
+.board{display:flex;flex-direction:column;gap:4px;overflow-x:auto;background:var(--surface);border-radius:14px;padding:10px}
+.board-row{display:grid;grid-template-columns:34px repeat(15,minmax(30px,1fr));gap:4px;min-width:560px}
+.board-row .h{font-family:var(--display);font-weight:400;letter-spacing:.05em;display:grid;place-items:center;background:var(--band);color:var(--band-ink);border-radius:6px}
+.bn{height:32px;display:grid;place-items:center;border-radius:6px;font-weight:600;font-size:.85rem;font-variant-numeric:tabular-nums;color:var(--muted);background:var(--sunk);border:0;padding:0}
+.bn.on{background:var(--dauber);color:var(--dauber-ink)}
+.bn.last{background:var(--rock);color:var(--rock-ink);box-shadow:0 0 0 2px var(--dauber)}
+button.bn:not(:disabled):hover{outline:2px solid var(--ink)}
+button.bn:disabled{cursor:default}
+.panel{background:var(--surface);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.confirm{background:var(--sunk);border-radius:10px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:420px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
+th{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.n{font-family:var(--display);font-weight:400;font-variant-numeric:tabular-nums;width:56px}
+td input[type=text]{width:100%}
+.history{display:flex;flex-direction:column;gap:8px}
+.history li{list-style:none;background:var(--sunk);border-radius:10px;padding:10px 12px}
+.history ul{margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.players{display:flex;flex-wrap:wrap;gap:6px}
+.player{background:var(--sunk);border-radius:999px;padding:5px 12px;font-size:.88rem}
+.login{max-width:440px}
+.pin-input{width:120px;font-family:var(--display);font-size:1.6rem;letter-spacing:.3em;text-align:center}
+td.pin{font-family:var(--display);font-size:1.15rem;letter-spacing:.18em;font-variant-numeric:tabular-nums}
+.name-pair{display:flex;gap:6px;min-width:0}
+.name-pair input{width:50%;min-width:80px}
+table select{width:100%}
+.empty{background:var(--surface);border:2px dashed var(--rule);border-radius:16px;padding:24px;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center}
+@media (max-width:560px){
+  .stage{grid-template-columns:1fr;justify-items:center;text-align:center}
+  .stage .pills,.stage .recent{justify-content:center}
+  .ball{width:116px;height:116px}.ball-in{width:82px;height:82px}
+}
+@media (prefers-reduced-motion:reduce){.pop,.cell.fresh{animation:none}}
+
+/* site próprio */
+.demo{background:var(--surface);border:1.5px dashed var(--dauber);border-radius:12px;padding:10px 14px;font-size:.9rem}
+.stack{display:flex;flex-direction:column;gap:12px}
+.stack input{width:100%}
+.tel-input{width:210px;font-family:var(--display);font-size:1.35rem;letter-spacing:.06em}
+td.tel{white-space:nowrap;font-variant-numeric:tabular-nums}
+.foot{display:flex;justify-content:center;padding-top:8px}
+input[type=email],input[type=password],input[type=tel]{background:var(--surface);border:1.5px solid var(--rule);border-radius:10px;padding:9px 12px;min-width:0}
+</style>
+</head>
+<body>
+<main id="root"><p class="muted">Carregando o bingo…</p></main>
+<noscript>Ative o JavaScript para jogar o bingo.</noscript>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

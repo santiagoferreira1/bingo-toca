@@ -1,0 +1,43 @@
+rules_version = '2';
+
+// Regras de segurança do Bingo da Toca do Roshan.
+// Troque seu-email@gmail.com pelo e-mail do organizador (o mesmo de config.js).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function organizador() {
+      return request.auth != null
+        && request.auth.token.email in ['seu-email@gmail.com'];
+    }
+
+    // Estado do bingo (evento atual, rodada, números cantados, ganhadores).
+    // Todo mundo lê; só o organizador escreve.
+    match /bingo/estado {
+      allow read: if true;
+      allow write: if organizador();
+    }
+
+    // Um documento por jogador, com o telefone (só números) como id.
+    match /jogadores/{tel} {
+      // Quem sabe o telefone abre aquele cadastro (é o "acesso" do jogador).
+      allow get: if true;
+      // Ninguém além do organizador consegue listar todos os jogadores.
+      allow list: if organizador();
+      // Cadastro feito pelo próprio jogador: só nome, sobrenome e telefone,
+      // sem cartelas. As cartelas quem dá é o organizador.
+      allow create: if organizador() || (
+        tel.matches('^[0-9]{10,11}$')
+        && request.resource.data.keys().hasOnly(['nome', 'sobrenome', 'telefone', 'criadoEm', 'cartelas'])
+        && request.resource.data.telefone == tel
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() > 0
+        && request.resource.data.nome.size() <= 40
+        && request.resource.data.sobrenome is string
+        && request.resource.data.sobrenome.size() <= 60
+        && request.resource.data.criadoEm == request.time
+        && request.resource.data.cartelas == {}
+      );
+      allow update, delete: if organizador();
+    }
+  }
+}
