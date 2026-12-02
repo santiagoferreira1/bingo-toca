@@ -161,6 +161,25 @@ td.tel{white-space:nowrap;font-variant-numeric:tabular-nums}
 .foot{display:flex;justify-content:center;padding-top:8px}
 .add-cards{display:inline-flex;gap:6px;align-items:center;flex:none}
 input.qtd{width:72px;text-align:center;font-variant-numeric:tabular-nums}
+.players-list{display:flex;flex-direction:column;gap:8px}
+.player-box{border:1.5px solid var(--rule);border-radius:12px;background:var(--bg)}
+.player-box[open]{border-color:var(--dauber)}
+.player-box summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 14px}
+.player-box summary::-webkit-details-marker{display:none}
+.player-box summary::before{content:"▸";color:var(--dauber);font-size:.9rem;transition:transform .15s}
+.player-box[open] summary::before{transform:rotate(90deg)}
+.p-name{font-weight:600}
+.p-meta{color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+.p-body{display:flex;flex-direction:column;gap:12px;padding:0 14px 14px}
+.p-cards{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.p-cards li{display:grid;grid-template-columns:64px 1fr auto auto;align-items:center;gap:10px;padding:7px 6px;border-bottom:1px solid var(--rule);border-radius:6px}
+.p-cards li.hl{background:var(--sunk);box-shadow:inset 3px 0 0 var(--dauber)}
+.p-cards .n{font-family:var(--display);letter-spacing:.03em;font-variant-numeric:tabular-nums}
+.p-cards .tag-prize{margin-left:0;justify-self:start}
+.joga{display:inline-flex;align-items:center;gap:6px;font-size:.88rem}
+.p-edit input{flex:1 1 120px}
+@media (prefers-reduced-motion:reduce){.player-box summary::before{transition:none}}
+
 .status.prize{background:var(--dauber);color:var(--dauber-ink)}
 .tag-prize{display:inline-block;margin-left:8px;font-family:var(--label);font-size:.72rem;letter-spacing:.05em;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--dauber);color:var(--dauber-ink);white-space:nowrap}
 input[type=email],input[type=password],input[type=tel]{background:var(--surface);border:1.5px solid var(--rule);border-radius:10px;padding:9px 12px;min-width:0}
@@ -169,7 +188,7 @@ input[type=email],input[type=password],input[type=tel]{background:var(--surface)
 <body>
 <main id="root"><p class="muted">Carregando o bingo…</p></main>
 <noscript>Ative o JavaScript para jogar o bingo.</noscript>
-<script type="module" src="./app.js?v=6"></script>
+<script type="module" src="./app.js?v=7"></script>
 <script>
 /* Se o bingo não abrir em 10 segundos, explica o que fazer em vez de ficar em "Carregando". */
 setTimeout(function(){
