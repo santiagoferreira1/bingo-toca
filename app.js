@@ -271,7 +271,18 @@ const acoes = {
     run(() => db.tx(async t => {
       const est = await t.estado(); const e = est.eventos[est.eventoAtual]; const r = rodadaAberta(e);
       if (!r) return;
-      r.bingo = quemBateu(est.eventoAtual, r); r.ganhadores = r.bingo; r.status = "encerrada"; t.setEstado(est);
+      r.bingo = quemBateu(est.eventoAtual, r); r.ganhadores = r.bingo; r.status = "encerrada";
+      // Cartela premiada sai das próximas rodadas deste evento.
+      const ganhou = new Set(r.ganhadores.map(w => w.n));
+      const tels = [...new Set(todasCartelas(est.eventoAtual).filter(c => ganhou.has(c.n)).map(c => c.tel))];
+      const ds = [];
+      for (const tel of tels) ds.push(await t.jogador(tel));
+      t.setEstado(est);
+      ds.forEach(d => {
+        if (!d) return;
+        (d.cartelas[est.eventoAtual] || []).forEach(c => { if (ganhou.has(c.n)) { c.ativa = false; c.premiada = r.nome; } });
+        t.setJogador(d.telefone, d);
+      });
     }));
   },
   cadastrarJogador(tel, nome, sobrenome, qtd) {
@@ -318,7 +329,7 @@ const acoes = {
       for (const tel of Object.keys(mud)) ds.push(await t.jogador(tel));
       ds.forEach(d => {
         if (!d) return;
-        (d.cartelas[ev] || []).forEach(c => { if (c.n in mud[d.telefone]) c.ativa = mud[d.telefone][c.n]; });
+        (d.cartelas[ev] || []).forEach(c => { if (c.n in mud[d.telefone]) { c.ativa = mud[d.telefone][c.n]; if (c.ativa) delete c.premiada; } });
         t.setJogador(d.telefone, d);
       });
     }));
@@ -412,7 +423,7 @@ function miniLogo() {
 
 function cardEl(card, dono, set, pattern) {
   const miss = set ? missing(card.nums, set, pattern) : null;
-  const st = !card.ativa ? h("span", { class: "status", text: "fora desta vez" })
+  const st = !card.ativa ? h("span", { class: "status" + (card.premiada ? " prize" : ""), text: card.premiada ? "premiada · " + card.premiada : "fora desta vez" })
     : miss === null ? null
     : miss === 0 ? h("span", { class: "status won", text: "BINGO!" })
     : h("span", { class: "status" + (miss <= 2 ? " close" : ""), text: miss === 1 ? "falta 1" : "faltam " + miss });
@@ -541,7 +552,7 @@ function roundPanel(ev) {
     p.append(h("p", { class: "muted small", text: "Ou toque no número no painel abaixo. Cada número aparece na hora nas cartelas de todo mundo." }));
     p.append(callerBoard(r.sorteados, acoes.cantar));
     if (S.confirm === "encerrar") p.append(h("div", { class: "confirm" },
-      h("span", { text: "Encerrar " + r.nome + "? " + ((r.bingo || []).length ? "Os ganhadores ficam no histórico." : "Ainda não há ganhador.") }),
+      h("span", { text: "Encerrar " + r.nome + "? " + ((r.bingo || []).length ? "Os ganhadores ficam no histórico, e as cartelas premiadas saem das próximas rodadas deste evento." : "Ainda não há ganhador.") }),
       h("button", { class: "btn", type: "button", text: "Encerrar rodada", onclick: acoes.encerrar }),
       h("button", { class: "btn alt", type: "button", text: "Cancelar", onclick: () => { S.confirm = null; render(); } })));
     else p.append(h("div", { class: "row" }, h("button", { class: "btn alt", type: "button", text: "Encerrar rodada", onclick: () => { S.confirm = "encerrar"; render(); } })));
@@ -621,10 +632,10 @@ function viewCadastro() {
   if (ev) {
     const cards = todasCartelas(evId);
     const cP = h("div", { class: "panel" }, h("h2", { text: "Cartelas do evento" }),
-      h("p", { class: "muted small", text: "Cada cartela é fixa: os números não mudam de uma rodada para outra. Desmarque “Joga” para deixar uma cartela fora das próximas marcações." }));
+      h("p", { class: "muted small", text: "Cada cartela é fixa: os números não mudam de uma rodada para outra. Cartela que ganha uma rodada sai sozinha das próximas rodadas do evento. Use “Joga” para tirar ou devolver uma cartela." }));
     if (cards.length) {
       const tb = h("tbody");
-      cards.forEach(c => tb.append(h("tr", {}, h("td", { class: "n", text: pad(c.n) }), h("td", { text: c.dono }),
+      cards.forEach(c => tb.append(h("tr", {}, h("td", { class: "n", text: pad(c.n) }), h("td", {}, c.dono, c.premiada ? h("span", { class: "tag-prize", text: "premiada · " + c.premiada }) : null),
         h("td", {}, h("input", { type: "checkbox", id: "ativa-" + c.n, checked: c.ativa, "aria-label": "Cartela " + c.n + " joga" })),
         h("td", {}, S.confirm === "rmc-" + c.n
           ? h("div", { class: "row" }, h("button", { class: "btn hot", type: "button", text: "Remover", onclick: () => acoes.removerCartela(c.tel, c.n) }),
@@ -734,5 +745,7 @@ async function start() {
   db.onAuth(setUser);
   if (S.meuTel) setMeuTel(S.meuTel);
   render();
+}
+start();
 }
 start();
