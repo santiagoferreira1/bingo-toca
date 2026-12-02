@@ -1,6 +1,6 @@
 // Bingo da Toca do Roshan — site próprio (GitHub Pages + Firebase).
 // Sem Firebase configurado em config.js, roda em modo demonstração.
-import { firebaseConfig, emailsOrganizadores } from "./config.js";
+import { firebaseConfig, emailsOrganizadores } from "./config.js?v=4";
 
 /* ====================== regras do bingo ====================== */
 const LETTERS = "BINGO";
@@ -726,6 +726,12 @@ function render() {
 }
 
 async function start() {
+  window.__bingoOk = true;
+  window.addEventListener("hashchange", () => {
+    const hh = location.hash.replace("#", "");
+    const tab = hh === "cadastro" ? "cadastro" : hh === "organizador" ? "login" : "sorteio";
+    if (tab !== S.tab) { S.tab = tab; S.confirm = null; S.notice = ""; render(); }
+  });
   try { db = firebaseConfig ? await makeFirebase(firebaseConfig) : makeDemo(); }
   catch (e) {
     console.error(e);
