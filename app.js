@@ -1,6 +1,6 @@
 // Bingo da Toca do Roshan — site próprio (GitHub Pages + Firebase).
 // Sem Firebase configurado em config.js, roda em modo demonstração.
-import * as CONFIG from "./config.js?v=8";
+import * as CONFIG from "./config.js?v=9";
 const { firebaseConfig, emailsOrganizadores } = CONFIG;
 // WhatsApp da loja para pedir cartelas (pode ser trocado em config.js com: export const whatsappLoja = "55...").
 const WHATSAPP_LOJA = String(CONFIG.whatsappLoja || "5588921875345").replace(/\D/g, "");
@@ -547,7 +547,7 @@ function viewJogador(ev, set, padrao) {
 // Pedido de cartelas: monta a mensagem e abre o WhatsApp da loja.
 function linkPedido(ev) {
   const q = Math.min(Math.max(parseInt(val("pedir-qtd"), 10) || 1, 1), 20);
-  const quem = fullName(S.eu) + ", telefone " + fmtTel(S.eu.telefone) + ",";
+  const quem = fullName(S.eu);
   const para = ev ? "para o " + ev.nome : "para o próximo bingo";
   const msg = "Olá, Toca do Roshan! Sou " + quem + " e quero " + q + (q > 1 ? " cartelas " : " cartela ") + para + ".";
   return "https://wa.me/" + WHATSAPP_LOJA + "?text=" + encodeURIComponent(msg);
