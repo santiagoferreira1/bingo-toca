@@ -167,6 +167,17 @@ input[type=email],input[type=password],input[type=tel]{background:var(--surface)
 <body>
 <main id="root"><p class="muted">Carregando o bingo…</p></main>
 <noscript>Ative o JavaScript para jogar o bingo.</noscript>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=4"></script>
+<script>
+/* Se o bingo não abrir em 10 segundos, explica o que fazer em vez de ficar em "Carregando". */
+setTimeout(function(){
+  if (window.__bingoOk) return;
+  var m = document.getElementById("root"); if (!m) return;
+  var local = location.protocol === "file:";
+  m.innerHTML = '<div class="notice"><strong>O bingo não abriu.</strong><br>' + (local
+    ? 'Este arquivo não funciona aberto direto do computador. Abra pelo endereço do site: santiagoferreira1.github.io/bingo-toca/'
+    : 'Recarregue a página com Ctrl+F5 (no celular, feche a aba e abra o link de novo). Se continuar, abra numa aba anônima ou confira a internet.') + '</div>';
+}, 10000);
+</script>
 </body>
 </html>
