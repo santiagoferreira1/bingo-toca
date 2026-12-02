@@ -1,6 +1,6 @@
 // Bingo da Toca do Roshan — site próprio (GitHub Pages + Firebase).
 // Sem Firebase configurado em config.js, roda em modo demonstração.
-import { firebaseConfig, emailsOrganizadores } from "./config.js?v=4";
+import { firebaseConfig, emailsOrganizadores } from "./config.js?v=6";
 
 /* ====================== regras do bingo ====================== */
 const LETTERS = "BINGO";
@@ -295,7 +295,11 @@ const acoes = {
       if (qtd > 0 && S.estado.eventoAtual) await darCartelas([tel], qtd, { [tel]: { nome, sobrenome, telefone: tel, cartelas: {} } });
     }, ["pl-tel", "pl-nome", "pl-sobrenome"]);
   },
-  maisUma(tel) { run(() => darCartelas([tel], 1)); },
+  adicionarCartelas(tel) {
+    const k = parseInt(val("qtd-" + tel), 10);
+    if (!(k >= 1 && k <= 20)) { S.notice = "Escolha de 1 a 20 cartelas para adicionar."; return render(); }
+    run(() => darCartelas([tel], k), ["qtd-" + tel]);
+  },
   paraQuemNaoTem() {
     const ev = S.estado.eventoAtual;
     const tels = S.jogadores.filter(j => !((j.cartelas && j.cartelas[ev]) || []).length).map(j => j.telefone);
@@ -485,8 +489,12 @@ function winnerBanner(r) {
 /* ====================== aba Sorteio ====================== */
 function viewSorteio() {
   const ev = evAtual();
-  if (!ev) return [h("div", { class: "empty" }, h("h2", { text: "Nenhum bingo marcado ainda" }),
-    h("p", { class: "muted", text: S.isOrg ? "Abra a aba Cadastro para criar o primeiro evento." : "Quando o organizador criar o evento, ele aparece aqui." }))];
+  if (!ev) {
+    const aviso = h("div", { class: "empty" }, h("h2", { text: "Nenhum bingo marcado ainda" }),
+      h("p", { class: "muted", text: S.isOrg ? "Abra a aba Cadastro para criar o próximo evento. Os jogadores já podem se cadastrar." : (S.meuTel && S.eu ? "Quando o próximo bingo começar, suas cartelas aparecem aqui." : "Faça seu cadastro agora. Quando o próximo bingo começar, suas cartelas aparecem aqui.") }));
+    // Sem evento, o jogador ainda pode entrar e se cadastrar na plataforma.
+    return S.isOrg ? [aviso] : [aviso, viewJogador(null, null, "linha")];
+  }
   const r = rodadaMostrada(ev);
   const set = r ? new Set(r.sorteados) : null, padrao = r ? r.padrao : "linha";
   const out = [stage(ev, r), winnerBanner(r)];
@@ -512,10 +520,10 @@ function viewJogador(ev, set, padrao) {
   if (S.meuTel && S.eu) {
     const mine = (S.eu.cartelas && S.eu.cartelas[S.estado.eventoAtual]) || [];
     return h("section", { class: "block" },
-      h("div", { class: "row", style: "justify-content:space-between" }, h("h2", { text: "Suas cartelas, " + S.eu.nome }),
+      h("div", { class: "row", style: "justify-content:space-between" }, h("h2", { text: (ev ? "Suas cartelas, " : "Olá, ") + S.eu.nome }),
         h("button", { class: "link", type: "button", text: "Sair", onclick: () => { setMeuTel(null); render(); } })),
       mine.length ? h("div", { class: "cards" }, mine.map(c => cardEl(c, fullName(S.eu), set, padrao)))
-        : h("p", { class: "muted", text: "Seu cadastro está feito. Assim que o organizador liberar suas cartelas, elas aparecem aqui sozinhas." }));
+        : h("p", { class: "muted", text: ev ? "Seu cadastro está feito. Assim que o organizador liberar suas cartelas, elas aparecem aqui sozinhas." : "Seu cadastro está feito. Você não precisa fazer mais nada." }));
   }
   if (S.cadastroTel) {
     return h("div", { class: "panel login" }, h("h2", { text: "Primeira vez por aqui" }),
@@ -601,8 +609,8 @@ function viewCadastro() {
     h("div", { class: "field" }, h("label", { for: "pl-sobrenome", class: "label", text: "Sobrenome" }), h("input", { type: "text", id: "pl-sobrenome", placeholder: "Souza" })),
     h("div", { class: "field" }, h("label", { for: "pl-tel", class: "label", text: "Telefone" }), h("input", { type: "tel", id: "pl-tel", inputmode: "numeric", placeholder: "(88) 99999-9999",
       oninput: e => { e.target.value = fmtTel(digits(e.target.value).slice(0, 11)); } })),
-    h("div", { class: "field" }, h("label", { for: "pl-qtd", class: "label", text: "Cartelas agora" }), h("input", { type: "number", id: "pl-qtd", min: "0", max: "20", value: "1", style: "width:96px" })),
-    h("button", { class: "btn", type: "submit", disabled: S.busy || !evId, text: "Cadastrar" })));
+    evId ? h("div", { class: "field" }, h("label", { for: "pl-qtd", class: "label", text: "Cartelas agora" }), h("input", { type: "number", id: "pl-qtd", min: "0", max: "20", value: "1", style: "width:96px" })) : null,
+    h("button", { class: "btn", type: "submit", disabled: S.busy, text: "Cadastrar" })));
   const js = S.jogadores.slice().sort((a, b) => fullName(a).localeCompare(fullName(b), "pt-BR"));
   if (js.length) {
     const tb = h("tbody");
@@ -613,7 +621,10 @@ function viewCadastro() {
             h("button", { class: "btn hot", type: "button", text: "Remover", onclick: () => acoes.removerJogador(j.telefone) }),
             h("button", { class: "btn alt", type: "button", text: "Cancelar", onclick: () => { S.confirm = null; render(); } }))
         : h("div", { class: "row" },
-            h("button", { class: "btn alt", type: "button", disabled: S.busy || !evId, text: "+1 cartela", onclick: () => acoes.maisUma(j.telefone) }),
+            h("span", { class: "add-cards" },
+              h("input", { type: "number", id: "qtd-" + j.telefone, class: "qtd", min: "1", max: "20", value: "1", inputmode: "numeric", "aria-label": "Quantas cartelas adicionar para " + j.nome,
+                onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); acoes.adicionarCartelas(j.telefone); } } }),
+              h("button", { class: "btn alt", type: "button", disabled: S.busy || !evId, text: "Adicionar", onclick: () => acoes.adicionarCartelas(j.telefone) })),
             h("button", { class: "link", type: "button", text: "Remover", onclick: () => { S.confirm = "rm-" + j.telefone; render(); } }));
       tb.append(h("tr", {},
         h("td", {}, h("div", { class: "name-pair" }, h("input", { type: "text", id: "jn-" + j.telefone, value: j.nome, "aria-label": "Nome" }), h("input", { type: "text", id: "js-" + j.telefone, value: j.sobrenome || "", "aria-label": "Sobrenome" }))),
@@ -643,7 +654,7 @@ function viewCadastro() {
           : h("button", { class: "link", type: "button", text: "Remover", onclick: () => { S.confirm = "rmc-" + c.n; render(); } })))));
       cP.append(h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", { text: "Nº" }), h("th", { text: "Dono" }), h("th", { text: "Joga" }), h("th", { text: "" }))), tb)));
       cP.append(h("div", { class: "row" }, h("button", { class: "btn", type: "button", disabled: S.busy, text: "Salvar cartelas", onclick: acoes.salvarCartelas })));
-    } else cP.append(h("p", { class: "muted", text: "Nenhuma cartela ainda. Use “+1 cartela” ou “1 cartela para quem ainda não tem”." }));
+    } else cP.append(h("p", { class: "muted", text: "Nenhuma cartela ainda. Use “Adicionar” na linha do jogador ou “1 cartela para quem ainda não tem”." }));
     out.push(cP);
 
     const feitas = ev.rodadas.filter(r => r.status === "encerrada");
