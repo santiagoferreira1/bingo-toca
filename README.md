@@ -3,7 +3,7 @@
 Bingo entre amigos com cartelas digitais marcadas ao vivo. Fica hospedado no **GitHub Pages** e guarda os dados no **Firebase** (plano grátis, que não pausa por falta de uso). Não aparece a barra de login do Claude.
 
 - **Jogadores:** entram com o telefone (DDD + número). Na primeira vez fazem um cadastro com nome e sobrenome. Cada um vê só as próprias cartelas.
-- **Organizador:** entra com e-mail e senha pelo link "Área do organizador", no rodapé do site, ou abrindo o endereço com `#organizador` no final. Tem as abas **Sorteio** (cantar números, rodadas, todas as cartelas) e **Cadastro** (eventos, jogadores, cartelas, histórico).
+- **Organizador:** entra com e-mail e senha pelo link "Área do organizador", no rodapé do site, ou abrindo o endereço com `#organizador` no final. Tem as abas **Sorteio** (cantar números, rodadas, todas as cartelas) e **Cadastro** (eventos, jogadores, cartelas, histórico). Quando uma rodada é encerrada, a cartela premiada sai sozinha das próximas rodadas daquele evento. Para devolver uma cartela, marque "Joga" de novo.
 - Enquanto o Firebase não estiver configurado, o site abre em **modo demonstração**. Nesse modo os dados ficam só no navegador, e qualquer e-mail e senha entram como organizador.
 
 ## Arquivos
