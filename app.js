@@ -1,6 +1,9 @@
 // Bingo da Toca do Roshan — site próprio (GitHub Pages + Firebase).
 // Sem Firebase configurado em config.js, roda em modo demonstração.
-import { firebaseConfig, emailsOrganizadores } from "./config.js?v=7";
+import * as CONFIG from "./config.js?v=8";
+const { firebaseConfig, emailsOrganizadores } = CONFIG;
+// WhatsApp da loja para pedir cartelas (pode ser trocado em config.js com: export const whatsappLoja = "55...").
+const WHATSAPP_LOJA = String(CONFIG.whatsappLoja || "5588921875345").replace(/\D/g, "");
 
 /* ====================== regras do bingo ====================== */
 const LETTERS = "BINGO";
@@ -521,7 +524,8 @@ function viewJogador(ev, set, padrao) {
       h("div", { class: "row", style: "justify-content:space-between" }, h("h2", { text: (ev ? "Suas cartelas, " : "Olá, ") + S.eu.nome }),
         h("button", { class: "link", type: "button", text: "Sair", onclick: () => { setMeuTel(null); render(); } })),
       mine.length ? h("div", { class: "cards" }, mine.map(c => cardEl(c, fullName(S.eu), set, padrao)))
-        : h("p", { class: "muted", text: ev ? "Seu cadastro está feito. Assim que o organizador liberar suas cartelas, elas aparecem aqui sozinhas." : "Seu cadastro está feito. Você não precisa fazer mais nada." }));
+        : h("p", { class: "muted", text: ev ? "Seu cadastro está feito. Assim que o organizador liberar suas cartelas, elas aparecem aqui sozinhas." : "Seu cadastro está feito. Você não precisa fazer mais nada." }),
+      pedirCartelas(ev, mine.length));
   }
   if (S.cadastroTel) {
     return h("div", { class: "panel login" }, h("h2", { text: "Primeira vez por aqui" }),
@@ -538,6 +542,25 @@ function viewJogador(ev, set, padrao) {
         oninput: e => { const d = digits(e.target.value).slice(0, 11); e.target.value = fmtTel(d); } }),
       h("button", { class: "btn hot", type: "submit", disabled: S.busy, text: "Entrar" })),
     h("p", { class: "muted small", text: "Use o seu número com DDD. Na primeira vez, você faz um cadastro rápido com nome e sobrenome." }));
+}
+
+// Pedido de cartelas: monta a mensagem e abre o WhatsApp da loja.
+function linkPedido(ev) {
+  const q = Math.min(Math.max(parseInt(val("pedir-qtd"), 10) || 1, 1), 20);
+  const quem = fullName(S.eu) + ", telefone " + fmtTel(S.eu.telefone) + ",";
+  const para = ev ? "para o " + ev.nome : "para o próximo bingo";
+  const msg = "Olá, Toca do Roshan! Sou " + quem + " e quero " + q + (q > 1 ? " cartelas " : " cartela ") + para + ".";
+  return "https://wa.me/" + WHATSAPP_LOJA + "?text=" + encodeURIComponent(msg);
+}
+function pedirCartelas(ev, tem) {
+  return h("div", { class: "panel pedir" }, h("h2", { text: tem ? "Quer mais cartelas?" : "Pedir cartelas" }),
+    h("p", { class: "small muted", text: "Escolha quantas e mande o pedido pelo WhatsApp da loja. Depois que o pedido for confirmado, as cartelas aparecem aqui sozinhas." }),
+    h("div", { class: "row" },
+      h("span", { class: "add-cards" },
+        h("input", { type: "number", id: "pedir-qtd", class: "qtd", min: "1", max: "20", value: "1", inputmode: "numeric", "aria-label": "Quantidade de cartelas" }),
+        h("a", { class: "btn hot", id: "pedir-link", href: "https://wa.me/" + WHATSAPP_LOJA, target: "_blank", rel: "noopener",
+          onclick: e => { e.currentTarget.href = linkPedido(ev); }, text: "Pedir pelo WhatsApp" }))),
+    h("p", { class: "small muted", text: "WhatsApp da loja: " + fmtTel(WHATSAPP_LOJA.replace(/^55/, "")) }));
 }
 
 /* ====================== controle da rodada ====================== */
