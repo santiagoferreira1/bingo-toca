@@ -160,6 +160,8 @@ table select{width:100%}
 td.tel{white-space:nowrap;font-variant-numeric:tabular-nums}
 .foot{display:flex;justify-content:center;padding-top:8px}
 .add-cards{display:inline-flex;gap:6px;align-items:center;flex:none}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.pedir{max-width:520px}
 input.qtd{width:72px;text-align:center;font-variant-numeric:tabular-nums}
 .players-list{display:flex;flex-direction:column;gap:8px}
 .player-box{border:1.5px solid var(--rule);border-radius:12px;background:var(--bg)}
@@ -188,7 +190,7 @@ input[type=email],input[type=password],input[type=tel]{background:var(--surface)
 <body>
 <main id="root"><p class="muted">Carregando o bingo…</p></main>
 <noscript>Ative o JavaScript para jogar o bingo.</noscript>
-<script type="module" src="./app.js?v=7"></script>
+<script type="module" src="./app.js?v=8"></script>
 <script>
 /* Se o bingo não abrir em 10 segundos, explica o que fazer em vez de ficar em "Carregando". */
 setTimeout(function(){
