@@ -1,6 +1,6 @@
 // Bingo da Toca do Roshan — site próprio (GitHub Pages + Firebase).
 // Sem Firebase configurado em config.js, roda em modo demonstração.
-import { firebaseConfig, emailsOrganizadores } from "./config.js?v=6";
+import { firebaseConfig, emailsOrganizadores } from "./config.js?v=7";
 
 /* ====================== regras do bingo ====================== */
 const LETTERS = "BINGO";
@@ -182,7 +182,8 @@ const S = {
   jogadores: [], user: null, isOrg: false, orgDenied: false,
   meuTel: local.get("tel", null), eu: undefined, cadastroTel: null,
   tab: "sorteio", busy: false, notice: "", confirm: null,
-  lastSeen: null, fresh: null
+  lastSeen: null, fresh: null,
+  abertos: new Set(), destaque: null
 };
 let db;
 let unJogadores = null, unEu = null;
@@ -307,35 +308,22 @@ const acoes = {
     run(() => darCartelas(tels, 1));
   },
   removerJogador(tel) { run(() => db.apagarJogador(tel)); },
-  salvarNomes() {
-    const mud = S.jogadores.filter(j => {
-      const n = val("jn-" + j.telefone), s = val("js-" + j.telefone);
-      return document.getElementById("jn-" + j.telefone) && n && (n !== j.nome || s !== (j.sobrenome || ""));
-    });
-    if (!mud.length) { S.notice = "Nenhum nome mudou."; return render(); }
-    const novos = mud.map(j => [j.telefone, val("jn-" + j.telefone), val("js-" + j.telefone)]);
+  salvarNome(tel) {
+    const nome = val("jn-" + tel), sobrenome = val("js-" + tel);
+    const j = S.jogadores.find(x => x.telefone === tel);
+    if (!nome) { S.notice = "O nome não pode ficar vazio."; return render(); }
+    if (j && nome === j.nome && sobrenome === (j.sobrenome || "")) { S.notice = "O nome não mudou."; return render(); }
     run(() => db.tx(async t => {
-      const ds = [];
-      for (const [tel] of novos) ds.push(await t.jogador(tel));
-      ds.forEach((d, i) => { if (d) { d.nome = novos[i][1]; d.sobrenome = novos[i][2]; t.setJogador(d.telefone, d); } });
+      const d = await t.jogador(tel); if (!d) return;
+      d.nome = nome; d.sobrenome = sobrenome; t.setJogador(tel, d);
     }));
   },
-  salvarCartelas() {
+  marcarCartela(tel, n, ativa) {
     const ev = S.estado.eventoAtual;
-    const mud = {};
-    for (const c of todasCartelas(ev)) {
-      const box = document.getElementById("ativa-" + c.n);
-      if (box && box.checked !== c.ativa) (mud[c.tel] = mud[c.tel] || {})[c.n] = box.checked;
-    }
-    if (!Object.keys(mud).length) { S.notice = "Nenhuma mudança nas cartelas."; return render(); }
     run(() => db.tx(async t => {
-      const ds = [];
-      for (const tel of Object.keys(mud)) ds.push(await t.jogador(tel));
-      ds.forEach(d => {
-        if (!d) return;
-        (d.cartelas[ev] || []).forEach(c => { if (c.n in mud[d.telefone]) { c.ativa = mud[d.telefone][c.n]; if (c.ativa) delete c.premiada; } });
-        t.setJogador(d.telefone, d);
-      });
+      const d = await t.jogador(tel); if (!d) return;
+      (d.cartelas[ev] || []).forEach(c => { if (c.n === n) { c.ativa = ativa; if (ativa) delete c.premiada; } });
+      t.setJogador(tel, d);
     }));
   },
   removerCartela(tel, n) {
@@ -366,6 +354,16 @@ async function darCartelas(tels, k, novos) {
     t.setEstado(est);
     ds.forEach(d => d && t.setJogador(d.telefone, d));
   });
+}
+
+// Abre o jogador dono da cartela e destaca ela na lista.
+function acharCartela(raw) {
+  const n = parseInt(raw, 10);
+  const c = todasCartelas(S.estado.eventoAtual).find(x => x.n === n);
+  if (!c) { S.notice = "Não existe cartela nº " + (raw || "?") + " neste evento."; return render(); }
+  S.notice = ""; S.abertos.add(c.tel); S.destaque = n; skipRestore.add("achar-n"); render();
+  const el = document.getElementById("pc-" + n);
+  if (el) try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { el.scrollIntoView(); }
 }
 
 /* ====================== ações do jogador ====================== */
@@ -600,9 +598,9 @@ function viewCadastro() {
     h("button", { class: "btn", type: "submit", disabled: S.busy, text: "Criar evento", style: "align-self:flex-end" })));
   out.push(evP);
 
-  // jogadores
+  // jogadores: um bloco que abre e fecha para cada pessoa, com as cartelas dela
   const jP = h("div", { class: "panel" }, h("h2", { text: "Jogadores (" + S.jogadores.length + ")" }),
-    h("p", { class: "muted small", text: "Os jogadores se cadastram sozinhos pelo telefone. Você também pode cadastrar alguém aqui. As cartelas são sempre você quem dá." }));
+    h("p", { class: "muted small", text: "Os jogadores se cadastram sozinhos pelo telefone. Você também pode cadastrar alguém aqui. Toque no nome para ver e mexer nas cartelas da pessoa." }));
   jP.append(h("form", { class: "row", style: "align-items:flex-end", onsubmit: e => { e.preventDefault();
       acoes.cadastrarJogador(val("pl-tel"), val("pl-nome"), val("pl-sobrenome"), Math.min(Math.max(parseInt(val("pl-qtd"), 10) || 0, 0), 20)); } },
     h("div", { class: "field" }, h("label", { for: "pl-nome", class: "label", text: "Nome" }), h("input", { type: "text", id: "pl-nome", placeholder: "Ana" })),
@@ -613,49 +611,57 @@ function viewCadastro() {
     h("button", { class: "btn", type: "submit", disabled: S.busy, text: "Cadastrar" })));
   const js = S.jogadores.slice().sort((a, b) => fullName(a).localeCompare(fullName(b), "pt-BR"));
   if (js.length) {
-    const tb = h("tbody");
+    if (evId) jP.append(h("div", { class: "row" },
+      h("form", { class: "row", onsubmit: e => { e.preventDefault(); acharCartela(val("achar-n")); } },
+        h("input", { type: "number", id: "achar-n", class: "qtd", min: "1", inputmode: "numeric", placeholder: "Nº", "aria-label": "Número da cartela" }),
+        h("button", { class: "btn alt", type: "submit", text: "Achar cartela" })),
+      h("button", { class: "btn alt", type: "button", disabled: S.busy, text: "1 cartela para quem ainda não tem", onclick: acoes.paraQuemNaoTem })));
+    const lista = h("div", { class: "players-list" });
     js.forEach(j => {
-      const cs = (j.cartelas && j.cartelas[evId]) || [];
-      const acts = S.confirm === "rm-" + j.telefone
-        ? h("div", { class: "row" }, h("span", { class: "small", text: "Remover " + j.nome + " e as cartelas dele?" }),
-            h("button", { class: "btn hot", type: "button", text: "Remover", onclick: () => acoes.removerJogador(j.telefone) }),
+      const tel = j.telefone;
+      const cs = ((j.cartelas && j.cartelas[evId]) || []).slice().sort((a, b) => a.n - b.n);
+      const resumo = !evId ? "" : cs.length ? cs.length + (cs.length > 1 ? " cartelas · " : " cartela · ") + cs.map(c => pad(c.n)).join(", ") : "sem cartelas";
+      const box = h("details", { class: "player-box", id: "pb-" + tel, open: S.abertos.has(tel) ? "open" : null,
+        ontoggle: e => { if (e.target.open) S.abertos.add(tel); else S.abertos.delete(tel); } },
+        h("summary", {}, h("span", { class: "p-name", text: fullName(j) }), h("span", { class: "p-meta", text: fmtTel(tel) + (resumo ? " · " + resumo : "") })));
+      const body = h("div", { class: "p-body" });
+      if (evId) {
+        body.append(h("div", { class: "row" }, h("span", { class: "label", text: "Adicionar cartelas" }),
+          h("span", { class: "add-cards" },
+            h("input", { type: "number", id: "qtd-" + tel, class: "qtd", min: "1", max: "20", value: "1", inputmode: "numeric", "aria-label": "Quantas cartelas adicionar para " + j.nome,
+              onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); acoes.adicionarCartelas(tel); } } }),
+            h("button", { class: "btn alt", type: "button", disabled: S.busy, text: "Adicionar", onclick: () => acoes.adicionarCartelas(tel) }))));
+        if (cs.length) {
+          const ul = h("ul", { class: "p-cards" });
+          cs.forEach(c => ul.append(h("li", { id: "pc-" + c.n, class: S.destaque === c.n ? "hl" : null },
+            h("span", { class: "n", text: "Nº " + pad(c.n) }),
+            c.premiada ? h("span", { class: "tag-prize", text: "premiada · " + c.premiada }) : h("span", {}),
+            h("label", { class: "joga" }, h("input", { type: "checkbox", checked: c.ativa, disabled: S.busy, onchange: e => acoes.marcarCartela(tel, c.n, e.target.checked) }), "Joga"),
+            S.confirm === "rmc-" + c.n
+              ? h("span", { class: "row" }, h("button", { class: "btn hot", type: "button", text: "Excluir", onclick: () => acoes.removerCartela(tel, c.n) }),
+                  h("button", { class: "btn alt", type: "button", text: "Cancelar", onclick: () => { S.confirm = null; render(); } }))
+              : h("button", { class: "link", type: "button", text: "Excluir", onclick: () => { S.confirm = "rmc-" + c.n; render(); } }))));
+          body.append(ul);
+        } else body.append(h("p", { class: "muted small", text: "Nenhuma cartela neste evento." }));
+      } else body.append(h("p", { class: "muted small", text: "Crie um evento para dar cartelas." }));
+      body.append(h("div", { class: "row p-edit" },
+        h("input", { type: "text", id: "jn-" + tel, value: j.nome, "aria-label": "Nome" }),
+        h("input", { type: "text", id: "js-" + tel, value: j.sobrenome || "", "aria-label": "Sobrenome" }),
+        h("button", { class: "btn alt", type: "button", disabled: S.busy, text: "Salvar nome", onclick: () => acoes.salvarNome(tel) })));
+      body.append(S.confirm === "rm-" + tel
+        ? h("div", { class: "confirm" }, h("span", { text: "Remover " + j.nome + " da plataforma, com todas as cartelas?" }),
+            h("button", { class: "btn hot", type: "button", text: "Remover", onclick: () => acoes.removerJogador(tel) }),
             h("button", { class: "btn alt", type: "button", text: "Cancelar", onclick: () => { S.confirm = null; render(); } }))
-        : h("div", { class: "row" },
-            h("span", { class: "add-cards" },
-              h("input", { type: "number", id: "qtd-" + j.telefone, class: "qtd", min: "1", max: "20", value: "1", inputmode: "numeric", "aria-label": "Quantas cartelas adicionar para " + j.nome,
-                onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); acoes.adicionarCartelas(j.telefone); } } }),
-              h("button", { class: "btn alt", type: "button", disabled: S.busy || !evId, text: "Adicionar", onclick: () => acoes.adicionarCartelas(j.telefone) })),
-            h("button", { class: "link", type: "button", text: "Remover", onclick: () => { S.confirm = "rm-" + j.telefone; render(); } }));
-      tb.append(h("tr", {},
-        h("td", {}, h("div", { class: "name-pair" }, h("input", { type: "text", id: "jn-" + j.telefone, value: j.nome, "aria-label": "Nome" }), h("input", { type: "text", id: "js-" + j.telefone, value: j.sobrenome || "", "aria-label": "Sobrenome" }))),
-        h("td", { class: "tel", text: fmtTel(j.telefone) }),
-        h("td", { class: "small", text: cs.length ? cs.map(c => pad(c.n)).join(", ") : "nenhuma" }),
-        h("td", {}, acts)));
+        : h("div", {}, h("button", { class: "link", type: "button", text: "Remover jogador", onclick: () => { S.confirm = "rm-" + tel; render(); } })));
+      box.append(body);
+      lista.append(box);
     });
-    jP.append(h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", { text: "Jogador" }), h("th", { text: "Telefone" }), h("th", { text: "Cartelas neste evento" }), h("th", { text: "" }))), tb)));
-    jP.append(h("div", { class: "row" },
-      h("button", { class: "btn", type: "button", disabled: S.busy, text: "Salvar nomes", onclick: acoes.salvarNomes }),
-      h("button", { class: "btn alt", type: "button", disabled: S.busy || !evId, text: "1 cartela para quem ainda não tem", onclick: acoes.paraQuemNaoTem })));
+    jP.append(lista);
+    if (evId) jP.append(h("p", { class: "muted small", text: "As cartelas são fixas: os números não mudam de uma rodada para outra. Cartela que ganha uma rodada sai sozinha das próximas rodadas do evento. Marque “Joga” para devolver uma cartela ao jogo." }));
   } else jP.append(h("p", { class: "muted", text: "Ninguém cadastrado ainda. Mande o link do site para os amigos ou cadastre aqui." }));
   out.push(jP);
 
-  // cartelas
   if (ev) {
-    const cards = todasCartelas(evId);
-    const cP = h("div", { class: "panel" }, h("h2", { text: "Cartelas do evento" }),
-      h("p", { class: "muted small", text: "Cada cartela é fixa: os números não mudam de uma rodada para outra. Cartela que ganha uma rodada sai sozinha das próximas rodadas do evento. Use “Joga” para tirar ou devolver uma cartela." }));
-    if (cards.length) {
-      const tb = h("tbody");
-      cards.forEach(c => tb.append(h("tr", {}, h("td", { class: "n", text: pad(c.n) }), h("td", {}, c.dono, c.premiada ? h("span", { class: "tag-prize", text: "premiada · " + c.premiada }) : null),
-        h("td", {}, h("input", { type: "checkbox", id: "ativa-" + c.n, checked: c.ativa, "aria-label": "Cartela " + c.n + " joga" })),
-        h("td", {}, S.confirm === "rmc-" + c.n
-          ? h("div", { class: "row" }, h("button", { class: "btn hot", type: "button", text: "Remover", onclick: () => acoes.removerCartela(c.tel, c.n) }),
-              h("button", { class: "btn alt", type: "button", text: "Cancelar", onclick: () => { S.confirm = null; render(); } }))
-          : h("button", { class: "link", type: "button", text: "Remover", onclick: () => { S.confirm = "rmc-" + c.n; render(); } })))));
-      cP.append(h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", { text: "Nº" }), h("th", { text: "Dono" }), h("th", { text: "Joga" }), h("th", { text: "" }))), tb)));
-      cP.append(h("div", { class: "row" }, h("button", { class: "btn", type: "button", disabled: S.busy, text: "Salvar cartelas", onclick: acoes.salvarCartelas })));
-    } else cP.append(h("p", { class: "muted", text: "Nenhuma cartela ainda. Use “Adicionar” na linha do jogador ou “1 cartela para quem ainda não tem”." }));
-    out.push(cP);
 
     const feitas = ev.rodadas.filter(r => r.status === "encerrada");
     if (feitas.length) out.push(h("div", { class: "panel" }, h("h2", { text: "Histórico de rodadas" }), h("ul", { class: "history" },
